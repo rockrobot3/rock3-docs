@@ -1,24 +1,23 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # docs 管理仓门禁（ADR-0032 P6 / ADR-0034 裁定 6）。
-# 只判本域清单、叶子在位、公开面泄漏与公开叶不越界，再聚合两叶独立门禁；
+# 管理仓只判本域清单、叶子在位、公开面泄漏与公开叶不越界，再聚合两叶独立门禁；
 # 文档内部判据住各叶 ci/check.sh，泄漏规则与豁免表住闭源叶。
 set -uo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)" || {
   echo "ERROR: 无法定位 docs 管理仓根" >&2
   exit 1
 }
-fail=0
-
-if ! command -v python3 >/dev/null 2>&1; then
+command -v python3 >/dev/null 2>&1 || {
   echo "FAIL  管理仓门禁需要 python3" >&2
   exit 1
-fi
+}
 
-if ! python3 - "$root" <<'PY'
+python3 - "$root" <<'PY'
 import pathlib
 import posixpath
 import re
+import subprocess
 import sys
 import tomllib
 
@@ -41,15 +40,11 @@ leaves = data.get("leaf") or {}
 if not leaves:
     bad.append("docs.toml 无 [leaf.*] 条目")
 
-seen_names = set()
-seen_paths = set()
+seen_names, seen_paths = set(), set()
 public_dirs = []
-closed_dirs = []
 for key, leaf in leaves.items():
-    name = leaf.get("name", key)
-    url = leaf.get("url", "")
-    rel = str(leaf.get("path", ""))
-    vis = leaf.get("visibility", "")
+    name, url = leaf.get("name", key), leaf.get("url", "")
+    rel, vis = str(leaf.get("path", "")), leaf.get("visibility", "")
     if not name or not rel or not url:
         bad.append(f"{key}: 叶子缺 name/path/url")
         continue
@@ -75,8 +70,6 @@ for key, leaf in leaves.items():
         bad.append(f"{name}: 缺少 README.md")
     if vis == "public":
         public_dirs.append(leaf_dir)
-    elif vis == "closed":
-        closed_dirs.append(leaf_dir)
 
 if not (root / "README.md").is_file():
     bad.append("管理仓缺少 README.md")
@@ -91,11 +84,8 @@ SKIP = {".git", "target", "build", "node_modules", "__pycache__", "ci"}
 
 def iter_files(base):
     for path in sorted(base.rglob("*")):
-        if not path.is_file():
-            continue
-        if any(part in SKIP for part in path.relative_to(base).parts):
-            continue
-        yield path
+        if path.is_file() and not any(p in SKIP for p in path.relative_to(base).parts):
+            yield path
 
 
 for pub in public_dirs:
@@ -103,8 +93,7 @@ for pub in public_dirs:
         if path.suffix != ".md":
             continue
         rel = path.relative_to(pub).as_posix()
-        text = path.read_text(encoding="utf-8", errors="replace")
-        clean = INLINE.sub("", FENCE.sub("", text))
+        clean = INLINE.sub("", FENCE.sub("", path.read_text(encoding="utf-8", errors="replace")))
         for target in LINK.findall(clean):
             if target.startswith(("http://", "https://", "mailto:", "tel:")):
                 continue
@@ -120,7 +109,7 @@ for pub in public_dirs:
 # 公开面泄漏扫描：规则与豁免表均读闭源叶，公开叶只持"命中即失败"的判据。
 rules_file = root / "docs-closed" / "leak-rules.toml"
 allow_file = root / "docs-closed" / "leak-allow.txt"
-rules = []
+rules, allow = [], set()
 if not rules_file.is_file():
     bad.append("闭源叶缺少 leak-rules.toml")
 else:
@@ -129,31 +118,24 @@ else:
             rules.append((item["id"], re.compile(item["pattern"])))
     except Exception as exc:  # noqa: BLE001
         bad.append(f"leak-rules.toml 解析失败: {exc}")
-
-allow = set()
 if not allow_file.is_file():
     bad.append("闭源叶缺少 leak-allow.txt")
 else:
     for line in allow_file.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
-        parts = line.split("\t")
-        if len(parts) >= 2:
+        parts = line.strip().split("\t")
+        if len(parts) >= 2 and not line.startswith("#"):
             allow.add((parts[0].strip(), parts[1].strip()))
 
 hits = []
 for pub in public_dirs:
     for path in iter_files(pub):
-        rel = path.relative_to(pub).as_posix()
         try:
             text = path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue
+        rel = path.relative_to(pub).as_posix()
         for rule_id, pattern in rules:
-            if (rel, rule_id) in allow:
-                continue
-            if pattern.search(text):
+            if (rel, rule_id) not in allow and pattern.search(text):
                 hits.append(f"{pub.name}/{rel}: 命中泄漏规则 {rule_id}")
 if hits:
     bad.extend(hits[:20])
@@ -164,24 +146,15 @@ if bad:
     print("\n".join(f"  {item}" for item in bad[:40]))
     sys.exit(1)
 print(f"PASS  docs.toml 声明 {len(leaves)} 个叶子，路径/远端/可见性/门禁在位")
+
+rc = 0
+for leaf in sorted(root.glob("*/ci/check.sh")):
+    print(f"=== 文档叶门禁：{leaf.parent.parent.name} ===", flush=True)
+    if subprocess.run(["bash", str(leaf)]).returncode:
+        rc = 1
+if rc == 0:
+    print("PASS  docs 管理仓门禁通过")
+else:
+    print("FAIL  docs 管理仓门禁存在失败项", file=sys.stderr)
+sys.exit(rc)
 PY
-then
-  echo "FAIL  docs 管理仓清单或公开面泄漏扫描"
-  fail=1
-fi
-
-for leaf in "$root"/*/ci/check.sh; do
-  [ -f "$leaf" ] || continue
-  name="$(basename "$(dirname "$(dirname "$leaf")")")"
-  echo "=== 文档叶门禁：$name ==="
-  if ! bash "$leaf"; then
-    fail=1
-  fi
-done
-
-if [ "$fail" -eq 0 ]; then
-  echo "PASS  docs 管理仓门禁通过"
-else
-  echo "FAIL  docs 管理仓门禁存在失败项" >&2
-fi
-exit "$fail"
