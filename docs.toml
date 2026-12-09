@@ -12,10 +12,10 @@ default_visibility = "public"
 name = "docs-rock"
 path = "docs-rock"
 visibility = "public"
-url = "git@atomgit.com:rockrobot/rock3-docs-rock.git"
+url = "git@atomgit.com:rockrobot3/rock3-docs-rock.git"
 
 [leaf.closed]
 name = "docs-closed"
 path = "docs-closed"
 visibility = "closed"
-url = "git@atomgit.com:rockrobot/rock3-docs-closed.git"
+url = "git@atomgit.com:rockrobot3/rock3-docs-closed.git"
