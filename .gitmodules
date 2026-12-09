@@ -1,0 +1,8 @@
+[submodule "docs-rock"]
+	path = docs-rock
+	url = git@atomgit.com:rockrobot3/docs-rock.git
+	branch = dev/hubs-01
+[submodule "docs-closed"]
+	path = docs-closed
+	url = git@atomgit.com:rockrobot3/docs-closed.git
+	branch = dev/hubs-01
