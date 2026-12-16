@@ -104,6 +104,8 @@ README、什么时候该点开它"；小节名以文档自身为准，本表只�
 | 路径 | 什么时候读它 |
 |---|---|
 | [`../rock3-contracts/README.md`](../rock3-contracts/README.md) | 字节级契约入口：内容 · topics.toml 裁定 · 演进规则 · 标准歧义登记 |
+| [`../rock3-contracts/compat/README.md`](../rock3-contracts/compat/README.md) | 跨代兼容对拍向量：`readable_wire` 出现两个及以上代次时，旧代↔新代的逐字节向量 |
+| [`../rock3-contracts/platform/README.md`](../rock3-contracts/platform/README.md) | 平台事实表的 **schema**（段序/封闭值域/缺失语义）；取值住 `rock3-hardware/soc/<chip>.toml` |
 | [`../rock3-contracts/messaging/events/README.md`](../rock3-contracts/messaging/events/README.md) | 给某个事件负载登记 JSON Schema 时 |
 | [`../rock3-contracts/wire/golden/README.md`](../rock3-contracts/wire/golden/README.md) | 对同机字节基准向量做编解码校验时 |
 | [`../rock3-base/README.md`](../rock3-base/README.md) | 基座层为什么承载横切关注点、模块为什么不碰它 |
@@ -128,6 +130,7 @@ README、什么时候该点开它"；小节名以文档自身为准，本表只�
 | [`../rock3-modules/rr3-power/README.md`](../rock3-modules/rr3-power/README.md) | 电源：电池、充电、低压关断兜底 |
 | [`../rock3-modules/rr3-connect/README.md`](../rock3-modules/rr3-connect/README.md) | 连接：WiFi 链路、云端会话、蓝牙配网 |
 | [`../rock3-modules/rr3-brain/README.md`](../rock3-modules/rr3-brain/README.md) | 认知（Rust）：ASR/LLM/TTS 编排与对话策略 |
+| [`../rock3-modules/rr3-sdk/README.md`](../rock3-modules/rr3-sdk/README.md) | 对外 SDK 门面：外部消费者只依赖它即得模块骨架（`rr3mod`）与能力面契约（`rr-hal-api`）两面 |
 | [`../rock3-profiles/README.md`](../rock3-profiles/README.md) | 装配单名册与规则：哪台机器启用哪些能力格（纯数据，装载期 fail-closed） |
 | [`../rock3-hardware/README.md`](../rock3-hardware/README.md) | 接线真值名册与规则：电源与信号线怎么接、舵机行程单点 |
 | [`../rock3-tools/README.md`](../rock3-tools/README.md) | 主机侧工具名册：目录 × bin × 用途 |
